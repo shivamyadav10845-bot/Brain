@@ -189,8 +189,11 @@ fun AppContent(
                             vault = vault,
                             orchestrator = orchestrator,
                             currentUserId = user.uid,
-                            ownerDisplayName = user.displayName ?: "Owner",
-                            ownerEmail = user.email,
+                            ownerDisplayName = user.displayName?.takeIf { it.isNotBlank() }
+                                ?: user.email
+                                ?: user.phoneNumber
+                                ?: "Owner",
+                            ownerEmail = user.email ?: user.phoneNumber,
                             ownerPhotoUrl = user.photoUrl?.toString()
                         )
                     }

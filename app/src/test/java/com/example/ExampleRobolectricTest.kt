@@ -27,6 +27,7 @@ import com.example.media.VideoProductionEngine
 import com.example.network.SocialPlatformClients
 import com.example.security.SecureCredentialVault
 import com.example.ui.auth.AuthScreen
+import com.example.ui.auth.normalizePhoneForFirebase
 import com.example.ui.i18n.AppUiLanguage
 import com.example.ui.i18n.CompactLanguageToggleButton
 import com.example.ui.i18n.DrawerLanguageSelector
@@ -107,10 +108,42 @@ class ExampleRobolectricTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("SHIVAM AI").assertIsDisplayed()
-        composeRule.onNodeWithText("AUTONOMOUS MEDIA BRAIN").assertIsDisplayed()
-        composeRule.onNodeWithTag("google_sign_in_button").assertIsDisplayed()
+        composeRule.onNodeWithText("SHIVAM AI").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("AUTONOMOUS MEDIA BRAIN").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("google_sign_in_button").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("top_language_toggle").assertIsDisplayed()
+        composeRule.onNodeWithTag("auth_tab_google").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("google_auth_help_toggle").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("google_auth_help_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("auth_tab_phone").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("phone_number_input").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("send_otp_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("phone_otp_help_toggle").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("phone_otp_help_card").performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithTag("auth_tab_email").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("email_input").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("password_input").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("email_auth_submit_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("forgot_password_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("email_mode_signup").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("email_name_input").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `phone normalization formats indian 10 digit and e164 numbers`() {
+        assertEquals("+919876543210", normalizePhoneForFirebase("9876543210"))
+        assertEquals("+919876543210", normalizePhoneForFirebase("09876543210"))
+        assertEquals("+919876543210", normalizePhoneForFirebase(" 98765-43210 "))
+        assertEquals("+919876543210", normalizePhoneForFirebase("(987) 654-3210"))
+        assertEquals("+14155552671", normalizePhoneForFirebase("+1 415 555 2671"))
+        assertEquals(null, normalizePhoneForFirebase("12345"))
+        assertEquals(null, normalizePhoneForFirebase("012345"))
     }
 
     @Test
