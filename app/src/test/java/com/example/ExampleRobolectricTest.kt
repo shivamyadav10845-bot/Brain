@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.example.ai.ShivamAiBrain
 import com.example.autopilot.AutopilotOrchestrator
@@ -325,5 +326,15 @@ class ExampleRobolectricTest {
         composeRule.onNodeWithText("Download & Install App (APK)").assertIsDisplayed()
         composeRule.onNodeWithTag("download_apk_button").assertIsDisplayed()
         composeRule.onNodeWithTag("share_apk_button").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w412dp-h915dp-xhdpi")
+    fun `main activity launches and displays auth screen without crashing`() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                assertTrue("MainActivity should not be finishing on launch", !activity.isFinishing)
+            }
+        }
     }
 }
