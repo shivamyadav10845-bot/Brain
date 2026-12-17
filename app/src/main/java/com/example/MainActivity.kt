@@ -7,6 +7,25 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -17,7 +36,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -33,11 +57,20 @@ import com.example.security.configureAppCheck
 import com.example.ui.auth.AuthScreen
 import com.example.ui.i18n.AppLanguagePreferences
 import com.example.ui.i18n.AppUiLanguage
+import com.example.ui.i18n.CompactLanguageToggleButton
 import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.tr
 import com.example.ui.navigation.ShivamControlShell
 import com.example.ui.state.ShivamViewModel
+import com.example.ui.theme.DeepNavy
+import com.example.ui.theme.GlassBorder
+import com.example.ui.theme.MidnightSurface
+import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.ObsidianBlack
 import com.example.ui.theme.ShivamAiTheme
+import com.example.ui.theme.StatusAmber
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -97,20 +130,37 @@ fun AppContent(
     uiLanguage: AppUiLanguage,
     onSetUiLanguage: (AppUiLanguage) -> Unit
 ) {
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    val context = LocalContext.current
+    val firebaseReady = remember(context) {
+        FirebaseApp.getApps(context).isNotEmpty() ||
+            runCatching { FirebaseApp.initializeApp(context) != null }.getOrDefault(false)
+    }
+
+    if (!firebaseReady) {
+        FirebaseConfigMissingScreen(
+            uiLanguage = uiLanguage,
+            onToggleLanguage = onSetUiLanguage
+        )
+        return
+    }
+
+    var currentUser by remember {
+        mutableStateOf(runCatching { Firebase.auth.currentUser }.getOrNull())
+    }
 
     DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
+        val auth = runCatching { Firebase.auth }.getOrNull() ?: return@DisposableEffect onDispose {}
+        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            currentUser = firebaseAuth.currentUser
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+        auth.addAuthStateListener(listener)
+        onDispose { auth.removeAuthStateListener(listener) }
     }
 
     val user = currentUser
     if (user == null) {
         AuthScreen(
-            onAuthSuccess = { currentUser = Firebase.auth.currentUser },
+            onAuthSuccess = { currentUser = runCatching { Firebase.auth.currentUser }.getOrNull() },
             uiLanguage = uiLanguage,
             onToggleLanguage = onSetUiLanguage
         )
@@ -161,6 +211,93 @@ fun AppContent(
                 uiLanguage = uiLanguage,
                 onSetUiLanguage = onSetUiLanguage
             )
+        }
+    }
+}
+
+@Composable
+fun FirebaseConfigMissingScreen(
+    uiLanguage: AppUiLanguage,
+    onToggleLanguage: (AppUiLanguage) -> Unit
+) {
+    Scaffold(containerColor = ObsidianBlack) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .background(ObsidianBlack),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(16.dp)
+            ) {
+                CompactLanguageToggleButton(current = uiLanguage, onToggle = onToggleLanguage)
+            }
+            Surface(
+                modifier = Modifier
+                    .padding(24.dp)
+                    .widthIn(max = 460.dp)
+                    .fillMaxWidth()
+                    .border(1.dp, GlassBorder, RoundedCornerShape(22.dp))
+                    .testTag("firebase_missing_config_card"),
+                shape = RoundedCornerShape(22.dp),
+                color = MidnightSurface
+            ) {
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.WarningAmber,
+                            contentDescription = null,
+                            tint = StatusAmber,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Text(
+                            text = tr("Firebase Configuration Missing", "Firebase कॉन्फ़िगरेशन अधूरा है"),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text(
+                        text = tr(
+                            "This APK was built without app/google-services.json (for example, on GitHub Actions without the GOOGLE_SERVICES_JSON secret), so Firebase Auth, Firestore, and Gemini AI cannot initialize.",
+                            "यह APK बिना app/google-services.json के बना है (जैसे GitHub Actions में GOOGLE_SERVICES_JSON सीक्रेट डाले बिना), इसलिए Firebase लॉगिन, डेटाबेस और Gemini AI शुरू नहीं हो पा रहे हैं।"
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Surface(
+                        color = DeepNavy,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = tr("How to fix in 2 minutes:", "2 मिनट में कैसे ठीक करें:"),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = NeonCyan
+                            )
+                            Text(
+                                text = tr(
+                                    "1. Download the APK directly from AI Studio (Settings → Generate APK), OR\n2. Copy app/google-services.json from AI Studio into GitHub Secrets as GOOGLE_SERVICES_JSON and re-run the workflow.",
+                                    "1. सीधे AI Studio से APK डाउनलोड करें (Settings → Generate APK), या\n2. AI Studio से app/google-services.json कॉपी करके GitHub Secrets में GOOGLE_SERVICES_JSON नाम से सेव करें और नया APK बिल्ड करें।"
+                                ),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

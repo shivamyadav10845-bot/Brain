@@ -337,4 +337,26 @@ class ExampleRobolectricTest {
             }
         }
     }
+
+    @Test
+    @Config(qualifiers = "w412dp-h915dp-xhdpi")
+    fun `firebase config missing screen renders recovery instructions in hindi and english`() {
+        var lang by mutableStateOf(AppUiLanguage.HI)
+        composeRule.setContent {
+            ShivamAiTheme {
+                CompositionLocalProvider(LocalAppLanguage provides lang) {
+                    FirebaseConfigMissingScreen(
+                        uiLanguage = lang,
+                        onToggleLanguage = { lang = it }
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("firebase_missing_config_card").assertIsDisplayed()
+        composeRule.onNodeWithText("Firebase कॉन्फ़िगरेशन अधूरा है").assertIsDisplayed()
+        composeRule.onNodeWithTag("top_language_toggle").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Firebase Configuration Missing").assertIsDisplayed()
+    }
 }
