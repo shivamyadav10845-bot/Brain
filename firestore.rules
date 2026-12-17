@@ -1,0 +1,493 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default-deny all unspecified paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // 1. OwnerProfile
+    function isValidOwnerProfile(data, userId) {
+      return data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role == 'OWNER' &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // 2. ConnectedAccount
+    function isValidConnectedAccount(data, userId) {
+      return data.userId == userId &&
+        data.platform in ['YOUTUBE', 'INSTAGRAM', 'FACEBOOK'] &&
+        data.accountHandle is string && data.accountHandle.size() >= 1 && data.accountHandle.size() <= 120 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 150 &&
+        data.status in ['DISCONNECTED', 'CONNECTED', 'TOKEN_EXPIRED', 'BLOCKED'] &&
+        (!('externalAccountId' in data) || (data.externalAccountId is string && data.externalAccountId.size() <= 200)) &&
+        (!('permissionsSummary' in data) || (data.permissionsSummary is string && data.permissionsSummary.size() <= 500)) &&
+        (!('followerCount' in data) || (data.followerCount is int && data.followerCount >= 0)) &&
+        (!('videoCount' in data) || (data.videoCount is int && data.videoCount >= 0)) &&
+        (!('lastSyncedAtMillis' in data) || (data.lastSyncedAtMillis is int && data.lastSyncedAtMillis >= 0)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // 3. ApiConfig (non-secret status & masked hint only)
+    function isValidApiConfig(data, userId) {
+      return data.userId == userId &&
+        data.provider in ['GEMINI_AI_LOGIC', 'GOOGLE_OAUTH', 'YOUTUBE_API', 'META_APP', 'INSTAGRAM_API', 'FACEBOOK_API', 'TTS_PROVIDER', 'VIDEO_WORKER', 'CLOUD_STORAGE'] &&
+        data.configured is bool &&
+        data.connected is bool &&
+        data.permissionStatus is string && data.permissionStatus.size() <= 200 &&
+        (!('maskedHint' in data) || (data.maskedHint is string && data.maskedHint.size() <= 80)) &&
+        (!('endpointUrl' in data) || (data.endpointUrl is string && data.endpointUrl.size() <= 400)) &&
+        (!('lastSuccessAtMillis' in data) || (data.lastSuccessAtMillis is int && data.lastSuccessAtMillis >= 0)) &&
+        (!('lastError' in data) || (data.lastError is string && data.lastError.size() <= 500)) &&
+        (!('monthlyUsageUnits' in data) || (data.monthlyUsageUnits is int && data.monthlyUsageUnits >= 0)) &&
+        (!('estimatedSpendUsd' in data) || (data.estimatedSpendUsd is number && data.estimatedSpendUsd >= 0)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // 4. AutomationSettings
+    function isValidAutomationSettings(data, userId) {
+      return data.userId == userId &&
+        data.autopilotEnabled is bool &&
+        (!('youtubeEnabled' in data) || data.youtubeEnabled is bool) &&
+        (!('instagramEnabled' in data) || data.instagramEnabled is bool) &&
+        (!('facebookEnabled' in data) || data.facebookEnabled is bool) &&
+        data.dailyPublishLimit is int && data.dailyPublishLimit >= 1 && data.dailyPublishLimit <= 20 &&
+        (!('dailySpendLimitUsd' in data) || (data.dailySpendLimitUsd is number && data.dailySpendLimitUsd >= 0 && data.dailySpendLimitUsd <= 1000)) &&
+        data.preferredLanguage in ['EN', 'HI', 'HINGLISH'] &&
+        (!('voiceGender' in data) || data.voiceGender in ['MALE', 'FEMALE']) &&
+        (!('voiceSpeed' in data) || (data.voiceSpeed is number && data.voiceSpeed >= 0.5 && data.voiceSpeed <= 2.0)) &&
+        (!('maxVideoDurationSec' in data) || (data.maxVideoDurationSec is int && data.maxVideoDurationSec >= 15 && data.maxVideoDurationSec <= 600)) &&
+        (!('autoReplyLowRisk' in data) || data.autoReplyLowRisk is bool) &&
+        (!('requireApprovalSensitive' in data) || data.requireApprovalSensitive is bool) &&
+        (!('spamAutoHide' in data) || data.spamAutoHide is bool) &&
+        (!('syntheticDisclosureEnabled' in data) || data.syntheticDisclosureEnabled is bool) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // 5. ContentIdea
+    function isValidContentIdea(data, userId) {
+      return data.userId == userId &&
+        data.topic is string && data.topic.size() >= 3 && data.topic.size() <= 300 &&
+        data.platform in ['YOUTUBE', 'INSTAGRAM', 'FACEBOOK', 'ALL'] &&
+        data.format in ['SHORTS', 'REELS', 'STANDARD_VIDEO'] &&
+        data.language in ['EN', 'HI', 'HINGLISH'] &&
+        data.opportunityScore is int && data.opportunityScore >= 0 && data.opportunityScore <= 100 &&
+        data.reasoning is string && data.reasoning.size() >= 1 && data.reasoning.size() <= 1500 &&
+        (!('targetAudienceSegment' in data) || (data.targetAudienceSegment is string && data.targetAudienceSegment.size() <= 300)) &&
+        (!('trendSignal' in data) || (data.trendSignal is string && data.trendSignal.size() <= 300)) &&
+        data.status in ['PROPOSED', 'APPROVED', 'SCRIPTED', 'REJECTED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // 6. VideoProject
+    function isValidVideoProject(data, userId) {
+      return data.userId == userId &&
+        (!('ideaId' in data) || (data.ideaId is string && data.ideaId.size() <= 128)) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.platform in ['YOUTUBE', 'INSTAGRAM', 'FACEBOOK'] &&
+        data.format in ['SHORTS', 'REELS', 'STANDARD_VIDEO'] &&
+        data.language in ['EN', 'HI', 'HINGLISH'] &&
+        (!('hook' in data) || (data.hook is string && data.hook.size() <= 600)) &&
+        data.scriptBody is string && data.scriptBody.size() >= 1 && data.scriptBody.size() <= 10000 &&
+        (!('cta' in data) || (data.cta is string && data.cta.size() <= 500)) &&
+        (!('hashtags' in data) || isStringList(data.hashtags, 30)) &&
+        (!('thumbnailPrompt' in data) || (data.thumbnailPrompt is string && data.thumbnailPrompt.size() <= 1000)) &&
+        (!('localVideoPath' in data) || (data.localVideoPath is string && data.localVideoPath.size() <= 500)) &&
+        (!('localThumbnailPath' in data) || (data.localThumbnailPath is string && data.localThumbnailPath.size() <= 500)) &&
+        (!('localAudioPath' in data) || (data.localAudioPath is string && data.localAudioPath.size() <= 500)) &&
+        (!('durationSec' in data) || (data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 3600)) &&
+        (!('aspectRatio' in data) || data.aspectRatio in ['9:16', '16:9']) &&
+        (!('voiceGender' in data) || data.voiceGender in ['MALE', 'FEMALE']) &&
+        (!('voiceSpeed' in data) || (data.voiceSpeed is number && data.voiceSpeed >= 0.5 && data.voiceSpeed <= 2.0)) &&
+        data.status in ['DRAFT', 'SCRIPT_READY', 'AUDIO_READY', 'RENDERED', 'POLICY_APPROVED', 'POLICY_BLOCKED', 'PUBLISHED', 'FAILED'] &&
+        (!('policyScore' in data) || (data.policyScore is int && data.policyScore >= 0 && data.policyScore <= 100)) &&
+        (!('policyNotes' in data) || (data.policyNotes is string && data.policyNotes.size() <= 2000)) &&
+        (!('syntheticDisclosed' in data) || data.syntheticDisclosed is bool) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // 7. PublishingJob
+    function isValidPublishingJob(data, userId) {
+      return data.userId == userId &&
+        data.projectId is string && data.projectId.size() >= 1 && data.projectId.size() <= 128 &&
+        data.platform in ['YOUTUBE', 'INSTAGRAM', 'FACEBOOK'] &&
+        (!('format' in data) || data.format in ['SHORTS', 'REELS', 'STANDARD_VIDEO']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        (!('caption' in data) || (data.caption is string && data.caption.size() <= 2500)) &&
+        (!('hashtags' in data) || isStringList(data.hashtags, 30)) &&
+        data.scheduledTimeMillis is int && data.scheduledTimeMillis >= 0 &&
+        data.status in ['QUEUED', 'UPLOADING', 'RETRYING', 'PUBLISHED', 'FAILED', 'CANCELLED', 'BLOCKED'] &&
+        (!('retryCount' in data) || (data.retryCount is int && data.retryCount >= 0 && data.retryCount <= 20)) &&
+        (!('remoteMediaId' in data) || (data.remoteMediaId is string && data.remoteMediaId.size() <= 256)) &&
+        (!('remoteUrl' in data) || (data.remoteUrl is string && data.remoteUrl.size() <= 500)) &&
+        (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 1000)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // 8. AudienceComment
+    function isValidAudienceComment(data, userId) {
+      return data.userId == userId &&
+        data.platform in ['YOUTUBE', 'INSTAGRAM', 'FACEBOOK'] &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120 &&
+        data.commentText is string && data.commentText.size() >= 1 && data.commentText.size() <= 3000 &&
+        (!('languageDetected' in data) || (data.languageDetected is string && data.languageDetected.size() <= 40)) &&
+        data.category in ['QUESTION', 'FEEDBACK', 'SPAM', 'ABUSIVE', 'COMPLAINT', 'COLLAB'] &&
+        data.riskLevel in ['LOW', 'MEDIUM', 'HIGH'] &&
+        (!('suggestedReply' in data) || (data.suggestedReply is string && data.suggestedReply.size() <= 2000)) &&
+        (!('finalReply' in data) || (data.finalReply is string && data.finalReply.size() <= 2000)) &&
+        data.status in ['PENDING', 'NEEDS_APPROVAL', 'REPLIED', 'HIDDEN', 'ESCALATED'] &&
+        (!('remoteCommentId' in data) || (data.remoteCommentId is string && data.remoteCommentId.size() <= 256)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // 9. AnalyticsSnapshot
+    function isValidAnalyticsSnapshot(data, userId) {
+      return data.userId == userId &&
+        data.platform in ['YOUTUBE', 'INSTAGRAM', 'FACEBOOK'] &&
+        data.periodLabel is string && data.periodLabel.size() >= 1 && data.periodLabel.size() <= 80 &&
+        (!('views' in data) || (data.views is int && data.views >= 0)) &&
+        (!('watchTimeMinutes' in data) || (data.watchTimeMinutes is int && data.watchTimeMinutes >= 0)) &&
+        (!('avgViewDurationSec' in data) || (data.avgViewDurationSec is int && data.avgViewDurationSec >= 0)) &&
+        (!('retentionPercent' in data) || (data.retentionPercent is number && data.retentionPercent >= 0 && data.retentionPercent <= 100)) &&
+        (!('likes' in data) || (data.likes is int && data.likes >= 0)) &&
+        (!('shares' in data) || (data.shares is int && data.shares >= 0)) &&
+        (!('saves' in data) || (data.saves is int && data.saves >= 0)) &&
+        (!('commentsCount' in data) || (data.commentsCount is int && data.commentsCount >= 0)) &&
+        (!('followerDelta' in data) || data.followerDelta is int) &&
+        (!('completionRatePercent' in data) || (data.completionRatePercent is number && data.completionRatePercent >= 0 && data.completionRatePercent <= 100)) &&
+        (!('topTopics' in data) || isStringList(data.topTopics, 20)) &&
+        (!('bestHourUtc' in data) || (data.bestHourUtc is int && data.bestHourUtc >= 0 && data.bestHourUtc <= 23)) &&
+        data.source in ['API_LIVE', 'LOCAL_TRACKED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // 10. MonetizationStatus
+    function isValidMonetizationStatus(data, userId) {
+      return data.userId == userId &&
+        data.platform in ['YOUTUBE', 'INSTAGRAM', 'FACEBOOK'] &&
+        data.statusLabel is string && data.statusLabel.size() >= 1 && data.statusLabel.size() <= 120 &&
+        (!('eligibleFeatures' in data) || isStringList(data.eligibleFeatures, 20)) &&
+        (!('subscribersOrFollowers' in data) || (data.subscribersOrFollowers is int && data.subscribersOrFollowers >= 0)) &&
+        (!('requiredFollowers' in data) || (data.requiredFollowers is int && data.requiredFollowers >= 0)) &&
+        (!('watchHoursOrViews' in data) || (data.watchHoursOrViews is int && data.watchHoursOrViews >= 0)) &&
+        (!('requiredWatchHoursOrViews' in data) || (data.requiredWatchHoursOrViews is int && data.requiredWatchHoursOrViews >= 0)) &&
+        (!('estimatedRevenueUsd' in data) || (data.estimatedRevenueUsd is number && data.estimatedRevenueUsd >= 0)) &&
+        (!('revenuePeriodLabel' in data) || (data.revenuePeriodLabel is string && data.revenuePeriodLabel.size() <= 80)) &&
+        (!('revenueSourceNote' in data) || (data.revenueSourceNote is string && data.revenueSourceNote.size() <= 240)) &&
+        (!('policyWarningsCount' in data) || (data.policyWarningsCount is int && data.policyWarningsCount >= 0)) &&
+        (!('missingRequirements' in data) || isStringList(data.missingRequirements, 20)) &&
+        (!('nextSteps' in data) || isStringList(data.nextSteps, 20)) &&
+        (!('checkedAtMillis' in data) || (data.checkedAtMillis is int && data.checkedAtMillis >= 0)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // 11. PolicyCheck
+    function isValidPolicyCheck(data, userId) {
+      return data.userId == userId &&
+        data.projectId is string && data.projectId.size() >= 1 && data.projectId.size() <= 128 &&
+        data.platform in ['YOUTUBE', 'INSTAGRAM', 'FACEBOOK'] &&
+        data.passed is bool &&
+        data.overallVerdict in ['APPROVED', 'WARNING', 'BLOCKED'] &&
+        (!('scriptCheckPassed' in data) || data.scriptCheckPassed is bool) &&
+        (!('mediaLicensingCheckPassed' in data) || data.mediaLicensingCheckPassed is bool) &&
+        (!('captionHashtagCheckPassed' in data) || data.captionHashtagCheckPassed is bool) &&
+        (!('syntheticDisclosurePassed' in data) || data.syntheticDisclosurePassed is bool) &&
+        (!('violations' in data) || isStringList(data.violations, 20)) &&
+        (!('warnings' in data) || isStringList(data.warnings, 20)) &&
+        data.checkedDateIso is string && data.checkedDateIso.size() >= 8 && data.checkedDateIso.size() <= 40 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // 12. AiMemory
+    function isValidAiMemory(data, userId) {
+      return data.userId == userId &&
+        data.memoryType in ['TOPIC_OUTCOME', 'AUDIENCE_PREF', 'POLICY_LESSON', 'STRATEGY_RULE'] &&
+        data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 300 &&
+        (!('platform' in data) || (data.platform is string && data.platform.size() <= 40)) &&
+        (!('outcomeScore' in data) || (data.outcomeScore is int && data.outcomeScore >= 0 && data.outcomeScore <= 100)) &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1500 &&
+        data.lessonLearned is string && data.lessonLearned.size() >= 1 && data.lessonLearned.size() <= 1500 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // 13. ActivityLog
+    function isValidActivityLog(data, userId) {
+      return data.userId == userId &&
+        data.category in ['AUTOPILOT', 'OAUTH', 'VIDEO', 'PUBLISH', 'POLICY', 'COMMENT', 'SECURITY', 'NOTIFICATION'] &&
+        data.severity in ['INFO', 'SUCCESS', 'WARNING', 'ERROR'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 2000 &&
+        data.read is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // 14. EarningStream
+    function isValidEarningStream(data, userId) {
+      return data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.streamType in ['AFFILIATE', 'SPONSORSHIP', 'DIGITAL_PRODUCT', 'SERVICE'] &&
+        data.platform in ['YOUTUBE', 'INSTAGRAM', 'FACEBOOK', 'ALL'] &&
+        (!('actionUrl' in data) || (data.actionUrl is string && data.actionUrl.size() <= 500)) &&
+        data.ctaText is string && data.ctaText.size() >= 1 && data.ctaText.size() <= 1200 &&
+        (!('loggedRevenueUsd' in data) || (data.loggedRevenueUsd is number && data.loggedRevenueUsd >= 0 && data.loggedRevenueUsd <= 1000000)) &&
+        data.status in ['ACTIVE', 'PITCHED', 'EARNING', 'PAUSED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'role', 'createdAt', 'updatedAt']) &&
+        isValidOwnerProfile(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().role == existing().role &&
+        isValidOwnerProfile(incoming(), userId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /connected_accounts/{accountId} {
+        allow get: if isOwner(userId) && isValidId(accountId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(accountId) &&
+          incoming().keys().hasAll(['userId', 'platform', 'accountHandle', 'displayName', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'platform', 'accountHandle', 'displayName', 'externalAccountId', 'status', 'permissionsSummary', 'followerCount', 'videoCount', 'lastSyncedAtMillis', 'createdAt', 'updatedAt']) &&
+          isValidConnectedAccount(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(accountId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().platform == existing().platform &&
+          isValidConnectedAccount(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['accountHandle', 'displayName', 'externalAccountId', 'status', 'permissionsSummary', 'followerCount', 'videoCount', 'lastSyncedAtMillis', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(accountId);
+      }
+
+      match /api_configs/{configId} {
+        allow get: if isOwner(userId) && isValidId(configId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(configId) &&
+          incoming().keys().hasAll(['userId', 'provider', 'configured', 'connected', 'permissionStatus', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'provider', 'configured', 'connected', 'permissionStatus', 'maskedHint', 'endpointUrl', 'lastSuccessAtMillis', 'lastError', 'monthlyUsageUnits', 'estimatedSpendUsd', 'createdAt', 'updatedAt']) &&
+          isValidApiConfig(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(configId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().provider == existing().provider &&
+          isValidApiConfig(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['configured', 'connected', 'permissionStatus', 'maskedHint', 'endpointUrl', 'lastSuccessAtMillis', 'lastError', 'monthlyUsageUnits', 'estimatedSpendUsd', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(configId);
+      }
+
+      match /automation_settings/{settingId} {
+        allow get: if isOwner(userId) && isValidId(settingId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(settingId) &&
+          incoming().keys().hasAll(['userId', 'autopilotEnabled', 'dailyPublishLimit', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'autopilotEnabled', 'youtubeEnabled', 'instagramEnabled', 'facebookEnabled', 'dailyPublishLimit', 'dailySpendLimitUsd', 'preferredLanguage', 'voiceGender', 'voiceSpeed', 'maxVideoDurationSec', 'autoReplyLowRisk', 'requireApprovalSensitive', 'spamAutoHide', 'syntheticDisclosureEnabled', 'createdAt', 'updatedAt']) &&
+          isValidAutomationSettings(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(settingId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidAutomationSettings(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['autopilotEnabled', 'youtubeEnabled', 'instagramEnabled', 'facebookEnabled', 'dailyPublishLimit', 'dailySpendLimitUsd', 'preferredLanguage', 'voiceGender', 'voiceSpeed', 'maxVideoDurationSec', 'autoReplyLowRisk', 'requireApprovalSensitive', 'spamAutoHide', 'syntheticDisclosureEnabled', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(settingId);
+      }
+
+      match /content_ideas/{ideaId} {
+        allow get: if isOwner(userId) && isValidId(ideaId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(ideaId) &&
+          incoming().keys().hasAll(['userId', 'topic', 'platform', 'format', 'language', 'opportunityScore', 'reasoning', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'topic', 'platform', 'format', 'language', 'opportunityScore', 'reasoning', 'targetAudienceSegment', 'trendSignal', 'status', 'createdAt', 'updatedAt']) &&
+          isValidContentIdea(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(ideaId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidContentIdea(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['topic', 'platform', 'format', 'language', 'opportunityScore', 'reasoning', 'targetAudienceSegment', 'trendSignal', 'status', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(ideaId);
+      }
+
+      match /video_projects/{projectId} {
+        allow get: if isOwner(userId) && isValidId(projectId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(projectId) &&
+          incoming().keys().hasAll(['userId', 'title', 'platform', 'format', 'language', 'scriptBody', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'ideaId', 'title', 'platform', 'format', 'language', 'hook', 'scriptBody', 'cta', 'hashtags', 'thumbnailPrompt', 'localVideoPath', 'localThumbnailPath', 'localAudioPath', 'durationSec', 'aspectRatio', 'voiceGender', 'voiceSpeed', 'status', 'policyScore', 'policyNotes', 'syntheticDisclosed', 'createdAt', 'updatedAt']) &&
+          isValidVideoProject(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(projectId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidVideoProject(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'platform', 'format', 'language', 'hook', 'scriptBody', 'cta', 'hashtags', 'thumbnailPrompt', 'localVideoPath', 'localThumbnailPath', 'localAudioPath', 'durationSec', 'aspectRatio', 'voiceGender', 'voiceSpeed', 'status', 'policyScore', 'policyNotes', 'syntheticDisclosed', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(projectId);
+      }
+
+      match /publishing_queue/{jobId} {
+        allow get: if isOwner(userId) && isValidId(jobId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(jobId) &&
+          incoming().keys().hasAll(['userId', 'projectId', 'platform', 'title', 'scheduledTimeMillis', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'projectId', 'platform', 'format', 'title', 'caption', 'hashtags', 'scheduledTimeMillis', 'status', 'retryCount', 'remoteMediaId', 'remoteUrl', 'errorMessage', 'createdAt', 'updatedAt']) &&
+          isValidPublishingJob(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(jobId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          existing().status != 'PUBLISHED' &&
+          isValidPublishingJob(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'caption', 'hashtags', 'scheduledTimeMillis', 'status', 'retryCount', 'remoteMediaId', 'remoteUrl', 'errorMessage', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(jobId);
+      }
+
+      match /comments/{commentId} {
+        allow get: if isOwner(userId) && isValidId(commentId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(commentId) &&
+          incoming().keys().hasAll(['userId', 'platform', 'authorName', 'commentText', 'category', 'riskLevel', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'platform', 'authorName', 'commentText', 'languageDetected', 'category', 'riskLevel', 'suggestedReply', 'finalReply', 'status', 'remoteCommentId', 'createdAt', 'updatedAt']) &&
+          isValidAudienceComment(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(commentId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidAudienceComment(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['category', 'riskLevel', 'suggestedReply', 'finalReply', 'status', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(commentId);
+      }
+
+      match /analytics_snapshots/{snapshotId} {
+        allow get: if isOwner(userId) && isValidId(snapshotId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(snapshotId) &&
+          incoming().keys().hasAll(['userId', 'platform', 'periodLabel', 'source', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'platform', 'periodLabel', 'views', 'watchTimeMinutes', 'avgViewDurationSec', 'retentionPercent', 'likes', 'shares', 'saves', 'commentsCount', 'followerDelta', 'completionRatePercent', 'topTopics', 'bestHourUtc', 'source', 'createdAt', 'updatedAt']) &&
+          isValidAnalyticsSnapshot(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(snapshotId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidAnalyticsSnapshot(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['views', 'watchTimeMinutes', 'avgViewDurationSec', 'retentionPercent', 'likes', 'shares', 'saves', 'commentsCount', 'followerDelta', 'completionRatePercent', 'topTopics', 'bestHourUtc', 'source', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(snapshotId);
+      }
+
+      match /monetization_status/{platformId} {
+        allow get: if isOwner(userId) && isValidId(platformId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(platformId) &&
+          incoming().keys().hasAll(['userId', 'platform', 'statusLabel', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'platform', 'statusLabel', 'eligibleFeatures', 'subscribersOrFollowers', 'requiredFollowers', 'watchHoursOrViews', 'requiredWatchHoursOrViews', 'estimatedRevenueUsd', 'revenuePeriodLabel', 'revenueSourceNote', 'policyWarningsCount', 'missingRequirements', 'nextSteps', 'checkedAtMillis', 'createdAt', 'updatedAt']) &&
+          isValidMonetizationStatus(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(platformId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidMonetizationStatus(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['statusLabel', 'eligibleFeatures', 'subscribersOrFollowers', 'requiredFollowers', 'watchHoursOrViews', 'requiredWatchHoursOrViews', 'estimatedRevenueUsd', 'revenuePeriodLabel', 'revenueSourceNote', 'policyWarningsCount', 'missingRequirements', 'nextSteps', 'checkedAtMillis', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(platformId);
+      }
+
+      match /policy_checks/{checkId} {
+        allow get: if isOwner(userId) && isValidId(checkId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(checkId) &&
+          incoming().keys().hasAll(['userId', 'projectId', 'platform', 'passed', 'overallVerdict', 'checkedDateIso', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'projectId', 'platform', 'passed', 'overallVerdict', 'scriptCheckPassed', 'mediaLicensingCheckPassed', 'captionHashtagCheckPassed', 'syntheticDisclosurePassed', 'violations', 'warnings', 'checkedDateIso', 'createdAt', 'updatedAt']) &&
+          isValidPolicyCheck(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(checkId);
+      }
+
+      match /ai_memory/{memoryId} {
+        allow get: if isOwner(userId) && isValidId(memoryId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(memoryId) &&
+          incoming().keys().hasAll(['userId', 'memoryType', 'topic', 'summary', 'lessonLearned', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'memoryType', 'topic', 'platform', 'outcomeScore', 'summary', 'lessonLearned', 'createdAt', 'updatedAt']) &&
+          isValidAiMemory(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(memoryId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidAiMemory(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['outcomeScore', 'summary', 'lessonLearned', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(memoryId);
+      }
+
+      match /activity_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(logId) &&
+          incoming().keys().hasAll(['userId', 'category', 'severity', 'title', 'message', 'read', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'category', 'severity', 'title', 'message', 'read', 'createdAt', 'updatedAt']) &&
+          isValidActivityLog(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(logId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidActivityLog(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      match /earning_streams/{streamId} {
+        allow get: if isOwner(userId) && isValidId(streamId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(streamId) &&
+          incoming().keys().hasAll(['userId', 'title', 'streamType', 'platform', 'ctaText', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'streamType', 'platform', 'actionUrl', 'ctaText', 'loggedRevenueUsd', 'status', 'createdAt', 'updatedAt']) &&
+          isValidEarningStream(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(streamId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidEarningStream(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'streamType', 'platform', 'actionUrl', 'ctaText', 'loggedRevenueUsd', 'status', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(streamId);
+      }
+    }
+  }
+}

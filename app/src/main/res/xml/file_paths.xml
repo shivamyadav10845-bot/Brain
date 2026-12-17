@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path name="media_exports" path="shivam_media/" />
+    <cache-path name="media_cache" path="." />
+</paths>

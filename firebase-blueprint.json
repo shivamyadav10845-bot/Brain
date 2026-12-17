@@ -1,0 +1,366 @@
+{
+  "entities": {
+    "OwnerProfile": {
+      "title": "OwnerProfile",
+      "description": "Authenticated owner profile for Shivam AI Control Center",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "Owner display name" },
+        "email": { "type": "string", "description": "Owner email" },
+        "photoUrl": { "type": "string", "description": "Profile avatar URL" },
+        "role": { "type": "string", "enum": ["OWNER"], "description": "Fixed owner role" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "ConnectedAccount": {
+      "title": "ConnectedAccount",
+      "description": "OAuth-connected social media account metadata (tokens kept in hardware-backed vault/backend)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "platform": { "type": "string", "enum": ["YOUTUBE", "INSTAGRAM", "FACEBOOK"] },
+        "accountHandle": { "type": "string" },
+        "displayName": { "type": "string" },
+        "externalAccountId": { "type": "string" },
+        "status": { "type": "string", "enum": ["DISCONNECTED", "CONNECTED", "TOKEN_EXPIRED", "BLOCKED"] },
+        "permissionsSummary": { "type": "string" },
+        "followerCount": { "type": "integer" },
+        "videoCount": { "type": "integer" },
+        "lastSyncedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "platform", "accountHandle", "displayName", "status", "createdAt", "updatedAt"]
+    },
+    "ApiConfig": {
+      "title": "ApiConfig",
+      "description": "Non-secret status & masked metadata for external platform API configurations",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "provider": {
+          "type": "string",
+          "enum": ["GEMINI_AI_LOGIC", "GOOGLE_OAUTH", "YOUTUBE_API", "META_APP", "INSTAGRAM_API", "FACEBOOK_API", "TTS_PROVIDER", "VIDEO_WORKER", "CLOUD_STORAGE"]
+        },
+        "configured": { "type": "boolean" },
+        "connected": { "type": "boolean" },
+        "permissionStatus": { "type": "string" },
+        "maskedHint": { "type": "string" },
+        "endpointUrl": { "type": "string" },
+        "lastSuccessAtMillis": { "type": "integer" },
+        "lastError": { "type": "string" },
+        "monthlyUsageUnits": { "type": "integer" },
+        "estimatedSpendUsd": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "provider", "configured", "connected", "permissionStatus", "createdAt", "updatedAt"]
+    },
+    "AutomationSettings": {
+      "title": "AutomationSettings",
+      "description": "Autopilot master switch, limits, voice, and reply policy configuration",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "autopilotEnabled": { "type": "boolean" },
+        "youtubeEnabled": { "type": "boolean" },
+        "instagramEnabled": { "type": "boolean" },
+        "facebookEnabled": { "type": "boolean" },
+        "dailyPublishLimit": { "type": "integer" },
+        "dailySpendLimitUsd": { "type": "number" },
+        "preferredLanguage": { "type": "string", "enum": ["EN", "HI", "HINGLISH"] },
+        "voiceGender": { "type": "string", "enum": ["MALE", "FEMALE"] },
+        "voiceSpeed": { "type": "number" },
+        "maxVideoDurationSec": { "type": "integer" },
+        "autoReplyLowRisk": { "type": "boolean" },
+        "requireApprovalSensitive": { "type": "boolean" },
+        "spamAutoHide": { "type": "boolean" },
+        "syntheticDisclosureEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "autopilotEnabled", "dailyPublishLimit", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "ContentIdea": {
+      "title": "ContentIdea",
+      "description": "AI-discovered audience intelligence content opportunity with transparent opportunity score",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "topic": { "type": "string" },
+        "platform": { "type": "string", "enum": ["YOUTUBE", "INSTAGRAM", "FACEBOOK", "ALL"] },
+        "format": { "type": "string", "enum": ["SHORTS", "REELS", "STANDARD_VIDEO"] },
+        "language": { "type": "string", "enum": ["EN", "HI", "HINGLISH"] },
+        "opportunityScore": { "type": "integer" },
+        "reasoning": { "type": "string" },
+        "targetAudienceSegment": { "type": "string" },
+        "trendSignal": { "type": "string" },
+        "status": { "type": "string", "enum": ["PROPOSED", "APPROVED", "SCRIPTED", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "topic", "platform", "format", "language", "opportunityScore", "reasoning", "status", "createdAt", "updatedAt"]
+    },
+    "VideoProject": {
+      "title": "VideoProject",
+      "description": "Autonomous video creation pipeline item (script, TTS, artwork, rendered MP4, policy check)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "ideaId": { "type": "string" },
+        "title": { "type": "string" },
+        "platform": { "type": "string", "enum": ["YOUTUBE", "INSTAGRAM", "FACEBOOK"] },
+        "format": { "type": "string", "enum": ["SHORTS", "REELS", "STANDARD_VIDEO"] },
+        "language": { "type": "string", "enum": ["EN", "HI", "HINGLISH"] },
+        "hook": { "type": "string" },
+        "scriptBody": { "type": "string" },
+        "cta": { "type": "string" },
+        "hashtags": { "type": "array" },
+        "thumbnailPrompt": { "type": "string" },
+        "localVideoPath": { "type": "string" },
+        "localThumbnailPath": { "type": "string" },
+        "localAudioPath": { "type": "string" },
+        "durationSec": { "type": "integer" },
+        "aspectRatio": { "type": "string", "enum": ["9:16", "16:9"] },
+        "voiceGender": { "type": "string", "enum": ["MALE", "FEMALE"] },
+        "voiceSpeed": { "type": "number" },
+        "status": { "type": "string", "enum": ["DRAFT", "SCRIPT_READY", "AUDIO_READY", "RENDERED", "POLICY_APPROVED", "POLICY_BLOCKED", "PUBLISHED", "FAILED"] },
+        "policyScore": { "type": "integer" },
+        "policyNotes": { "type": "string" },
+        "syntheticDisclosed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "platform", "format", "language", "scriptBody", "status", "createdAt", "updatedAt"]
+    },
+    "PublishingJob": {
+      "title": "PublishingJob",
+      "description": "Autonomous publishing scheduler queue and delivery history",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "platform": { "type": "string", "enum": ["YOUTUBE", "INSTAGRAM", "FACEBOOK"] },
+        "format": { "type": "string", "enum": ["SHORTS", "REELS", "STANDARD_VIDEO"] },
+        "title": { "type": "string" },
+        "caption": { "type": "string" },
+        "hashtags": { "type": "array" },
+        "scheduledTimeMillis": { "type": "integer" },
+        "status": { "type": "string", "enum": ["QUEUED", "UPLOADING", "RETRYING", "PUBLISHED", "FAILED", "CANCELLED", "BLOCKED"] },
+        "retryCount": { "type": "integer" },
+        "remoteMediaId": { "type": "string" },
+        "remoteUrl": { "type": "string" },
+        "errorMessage": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "platform", "title", "scheduledTimeMillis", "status", "createdAt", "updatedAt"]
+    },
+    "AudienceComment": {
+      "title": "AudienceComment",
+      "description": "Audience comment classification and contextual reply workflow",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "platform": { "type": "string", "enum": ["YOUTUBE", "INSTAGRAM", "FACEBOOK"] },
+        "authorName": { "type": "string" },
+        "commentText": { "type": "string" },
+        "languageDetected": { "type": "string" },
+        "category": { "type": "string", "enum": ["QUESTION", "FEEDBACK", "SPAM", "ABUSIVE", "COMPLAINT", "COLLAB"] },
+        "riskLevel": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "suggestedReply": { "type": "string" },
+        "finalReply": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "NEEDS_APPROVAL", "REPLIED", "HIDDEN", "ESCALATED"] },
+        "remoteCommentId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "platform", "authorName", "commentText", "category", "riskLevel", "status", "createdAt", "updatedAt"]
+    },
+    "AnalyticsSnapshot": {
+      "title": "AnalyticsSnapshot",
+      "description": "Authorized platform analytics snapshot",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "platform": { "type": "string", "enum": ["YOUTUBE", "INSTAGRAM", "FACEBOOK"] },
+        "periodLabel": { "type": "string" },
+        "views": { "type": "integer" },
+        "watchTimeMinutes": { "type": "integer" },
+        "avgViewDurationSec": { "type": "integer" },
+        "retentionPercent": { "type": "number" },
+        "likes": { "type": "integer" },
+        "shares": { "type": "integer" },
+        "saves": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "followerDelta": { "type": "integer" },
+        "completionRatePercent": { "type": "number" },
+        "topTopics": { "type": "array" },
+        "bestHourUtc": { "type": "integer" },
+        "source": { "type": "string", "enum": ["API_LIVE", "LOCAL_TRACKED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "platform", "periodLabel", "source", "createdAt", "updatedAt"]
+    },
+    "MonetizationStatus": {
+      "title": "MonetizationStatus",
+      "description": "Per-platform monetization eligibility and authorized revenue tracking",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "platform": { "type": "string", "enum": ["YOUTUBE", "INSTAGRAM", "FACEBOOK"] },
+        "statusLabel": { "type": "string" },
+        "eligibleFeatures": { "type": "array" },
+        "subscribersOrFollowers": { "type": "integer" },
+        "requiredFollowers": { "type": "integer" },
+        "watchHoursOrViews": { "type": "integer" },
+        "requiredWatchHoursOrViews": { "type": "integer" },
+        "estimatedRevenueUsd": { "type": "number" },
+        "revenuePeriodLabel": { "type": "string" },
+        "revenueSourceNote": { "type": "string" },
+        "policyWarningsCount": { "type": "integer" },
+        "missingRequirements": { "type": "array" },
+        "nextSteps": { "type": "array" },
+        "checkedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "platform", "statusLabel", "createdAt", "updatedAt"]
+    },
+    "PolicyCheck": {
+      "title": "PolicyCheck",
+      "description": "Platform Policy Guardian compliance record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "platform": { "type": "string", "enum": ["YOUTUBE", "INSTAGRAM", "FACEBOOK"] },
+        "passed": { "type": "boolean" },
+        "overallVerdict": { "type": "string", "enum": ["APPROVED", "WARNING", "BLOCKED"] },
+        "scriptCheckPassed": { "type": "boolean" },
+        "mediaLicensingCheckPassed": { "type": "boolean" },
+        "captionHashtagCheckPassed": { "type": "boolean" },
+        "syntheticDisclosurePassed": { "type": "boolean" },
+        "violations": { "type": "array" },
+        "warnings": { "type": "array" },
+        "checkedDateIso": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "platform", "passed", "overallVerdict", "checkedDateIso", "createdAt", "updatedAt"]
+    },
+    "AiMemory": {
+      "title": "AiMemory",
+      "description": "Long-term autonomous operational memory for continuous strategy improvement",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "memoryType": { "type": "string", "enum": ["TOPIC_OUTCOME", "AUDIENCE_PREF", "POLICY_LESSON", "STRATEGY_RULE"] },
+        "topic": { "type": "string" },
+        "platform": { "type": "string" },
+        "outcomeScore": { "type": "integer" },
+        "summary": { "type": "string" },
+        "lessonLearned": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "memoryType", "topic", "summary", "lessonLearned", "createdAt", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Audit logs, autonomous task activity, and owner notifications",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "category": { "type": "string", "enum": ["AUTOPILOT", "OAUTH", "VIDEO", "PUBLISH", "POLICY", "COMMENT", "SECURITY", "NOTIFICATION"] },
+        "severity": { "type": "string", "enum": ["INFO", "SUCCESS", "WARNING", "ERROR"] },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "category", "severity", "title", "message", "read", "createdAt", "updatedAt"]
+    },
+    "EarningStream": {
+      "title": "EarningStream",
+      "description": "Creator affiliate links, brand sponsorships, and digital product offers saved by owner",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "streamType": { "type": "string", "enum": ["AFFILIATE", "SPONSORSHIP", "DIGITAL_PRODUCT", "SERVICE"] },
+        "platform": { "type": "string", "enum": ["YOUTUBE", "INSTAGRAM", "FACEBOOK", "ALL"] },
+        "actionUrl": { "type": "string" },
+        "ctaText": { "type": "string" },
+        "loggedRevenueUsd": { "type": "number" },
+        "status": { "type": "string", "enum": ["ACTIVE", "PITCHED", "EARNING", "PAUSED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "streamType", "platform", "ctaText", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/OwnerProfile" },
+      "description": "Owner profile document"
+    },
+    "/users/{userId}/connected_accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/ConnectedAccount" },
+      "description": "OAuth connected social platform accounts"
+    },
+    "/users/{userId}/api_configs/{configId}": {
+      "schema": { "$ref": "#/entities/ApiConfig" },
+      "description": "API configuration status and masked metadata"
+    },
+    "/users/{userId}/automation_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AutomationSettings" },
+      "description": "Autopilot master switch and thresholds"
+    },
+    "/users/{userId}/content_ideas/{ideaId}": {
+      "schema": { "$ref": "#/entities/ContentIdea" },
+      "description": "AI topic proposals and audience intelligence opportunities"
+    },
+    "/users/{userId}/video_projects/{projectId}": {
+      "schema": { "$ref": "#/entities/VideoProject" },
+      "description": "Generated scripts, narration, video renders, and thumbnails"
+    },
+    "/users/{userId}/publishing_queue/{jobId}": {
+      "schema": { "$ref": "#/entities/PublishingJob" },
+      "description": "Scheduled and published upload jobs"
+    },
+    "/users/{userId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/AudienceComment" },
+      "description": "Audience comments and contextual AI replies"
+    },
+    "/users/{userId}/analytics_snapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/AnalyticsSnapshot" },
+      "description": "Platform analytics snapshots"
+    },
+    "/users/{userId}/monetization_status/{platformId}": {
+      "schema": { "$ref": "#/entities/MonetizationStatus" },
+      "description": "Platform monetization eligibility status"
+    },
+    "/users/{userId}/policy_checks/{checkId}": {
+      "schema": { "$ref": "#/entities/PolicyCheck" },
+      "description": "Platform Policy Guardian compliance audit history"
+    },
+    "/users/{userId}/ai_memory/{memoryId}": {
+      "schema": { "$ref": "#/entities/AiMemory" },
+      "description": "Long-term autonomous AI operational memory"
+    },
+    "/users/{userId}/activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Immutable audit logs and owner notifications"
+    },
+    "/users/{userId}/earning_streams/{streamId}": {
+      "schema": { "$ref": "#/entities/EarningStream" },
+      "description": "Owner affiliate links, sponsorship deals, and digital product offers"
+    }
+  }
+}

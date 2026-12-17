@@ -1,0 +1,6 @@
+{
+  "name": "Shivam AI",
+  "description": "Autonomous Social Media Management & Media Brain for YouTube, Instagram, and Facebook",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
